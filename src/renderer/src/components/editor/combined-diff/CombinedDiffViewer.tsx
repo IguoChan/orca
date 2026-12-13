@@ -1,3 +1,5 @@
+import { useReviewNavigation } from './navigation/use-review-navigation'
+import { createGitReviewReader } from './navigation/git-review-reader'
 import { editorViewPlacement } from '@/store/slices/editor/tabs/editor-view-placement'
 import React, { useCallback, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
@@ -199,6 +201,13 @@ export default function CombinedDiffViewer({
     toggleSection,
     treeMode: entrySet.treeMode
   })
+  const navigation = useReviewNavigation(entrySet.entrySignature, {
+    sections,
+    visible: isVisible,
+    sideBySide: preferences.sideBySide,
+    navigate: (index) => treeNavigation.handleTreeNavigate(entrySet.entries[index]),
+    ...createGitReviewReader(file, entrySet)
+  })
   const combinedGitStatusSignature = useCombinedDiffSectionRevalidation({
     file,
     gitStatusEntries,
@@ -362,6 +371,7 @@ export default function CombinedDiffViewer({
           onNavigate={treeNavigation.handleTreeNavigate}
         />
         <CombinedDiffSectionList
+          navigation={navigation}
           activeGroupId={activeGroupId}
           canOpenWorkspaceFileBrowserForPath={canOpenWorkspaceFileBrowserForPath}
           commentOwner={notesView.owner}

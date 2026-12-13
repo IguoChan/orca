@@ -1,3 +1,4 @@
+import type { ReviewNavigationController } from '@/components/editor/combined-diff/navigation/use-review-navigation'
 import type { GitHubImageIntake } from '@/components/github/use-github-image-uploads'
 import {
   combinedDiffViewportAttributes,
@@ -17,6 +18,7 @@ import type { GitBranchChangeEntry } from '../../../../../shared/git/diff/git-di
 import { PRFilesCombinedDiffToolbar } from './pr-files-combined-diff-toolbar'
 
 export function PRFilesCombinedDiffBody({
+  navigation,
   imageUploadAddress,
   files,
   repoPath,
@@ -51,6 +53,7 @@ export function PRFilesCombinedDiffBody({
   handleSectionSaveRef,
   getCommentableLineNumbers
 }: {
+  navigation: ReviewNavigationController
   imageUploadAddress?: GitHubImageIntake['address']
   files: GitHubPRFile[]
   repoPath: string
@@ -134,6 +137,7 @@ export function PRFilesCombinedDiffBody({
                   style={{ top: `${virtualItem.start}px` }}
                 >
                   <DiffSectionItem
+                    navigation={navigation}
                     section={section}
                     index={virtualItem.index}
                     isBranchMode={false}

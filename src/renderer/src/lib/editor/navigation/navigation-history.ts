@@ -11,6 +11,7 @@ export type EditorNavigationLocation = {
   column: number
   mode?: 'edit' | 'diff'
   diffSide?: 'original' | 'modified'
+  viewportOffset?: number
 }
 
 const MAX_HISTORY_ENTRIES = 60

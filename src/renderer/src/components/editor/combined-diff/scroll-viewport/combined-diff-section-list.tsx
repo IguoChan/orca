@@ -17,6 +17,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useOpenFileNewModelLineEnding } from '../../model-lifetime/buffer-text/editor-new-model-line-ending'
 
 export function CombinedDiffSectionList({
+  navigation,
   activeGroupId,
   canOpenWorkspaceFileBrowserForPath,
   commentOwner,
@@ -47,6 +48,7 @@ export function CombinedDiffSectionList({
   toggleSection,
   virtualizer
 }: {
+  navigation: DiffSectionItemProps['navigation']
   activeGroupId: string | undefined
   canOpenWorkspaceFileBrowserForPath: (path: string) => boolean
   commentOwner: DiffCommentOwner | null
@@ -148,6 +150,7 @@ export function CombinedDiffSectionList({
                 style={{ top: `${virtualItem.start}px` }}
               >
                 <DiffSectionItem
+                  navigation={navigation}
                   section={section}
                   index={virtualItem.index}
                   isBranchMode={isBranchMode}

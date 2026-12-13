@@ -1,3 +1,4 @@
+import type { ReviewNavigationController } from '@/components/editor/combined-diff/navigation/use-review-navigation'
 import type { ChangedFileOpenTarget } from '@/lib/files/open/changed-file-view'
 import type { GitHubImageIntake } from '@/components/github/use-github-image-uploads'
 import type { WorkspaceResource } from '@/lib/workspace/ownership/workspace-copy-owner'
@@ -8,6 +9,7 @@ import type { DiffSection } from './diff-section-types'
 import type { EditorLineEnding } from '../../../../../../shared/editor/saving/editor-end-of-line'
 
 export type DiffSectionItemProps = {
+  navigation?: ReviewNavigationController
   section: DiffSection
   index: number
   isBranchMode: boolean

@@ -1,3 +1,5 @@
+import { usePRReviewNavigation } from '@/components/github/use-pr-review-navigation'
+import { loadPRFileContents } from '../cache/file-content'
 import { githubCommentImageUploadAddress } from '@/components/github/github-comment-image-upload-address'
 import {
   combinedDiffViewportAttributes,
@@ -19,11 +21,9 @@ import { useDocumentDarkTheme } from '@/hooks/theme/use-document-dark-theme'
 import { DiffSectionItem } from '@/components/editor/diff/sections/DiffSectionItem'
 import { CombinedDiffFileTree } from '../../editor/combined-diff/browse-files/combined-diff-file-tree'
 import { useCombinedDiffSectionIndexMap } from '../../editor/combined-diff/resolve-changes/use-combined-diff-section-index-map'
-import { handleCombinedDiffFileTreeNavigation } from '../../editor/combined-diff/browse-files/combined-diff-file-tree-navigation'
 import { getDiffSectionRowEstimatedHeight } from '@/components/editor/diff/sections/diff-section-layout'
 import type { DiffSection } from '@/components/editor/diff/sections/diff-section-types'
 import { getCombinedDiffBranchEntriesInTreeOrder } from '../../editor/combined-diff/browse-files/combined-diff-file-tree-filter'
-import type { CombinedDiffFileTreeEntry } from '../../editor/combined-diff/resolve-changes/combined-diff-section-identity'
 import { isPRFileViewed } from '@/components/github/pr-file-content-size'
 import {
   PR_DIFF_OVERSCAN,
@@ -262,22 +262,19 @@ export function PRFilesCombinedDiffViewer({
     pendingRestoreScrollTopRef
   })
 
-  const handleTreeNavigate = useCallback(
-    (entry: CombinedDiffFileTreeEntry) => {
-      const navigatedIndex = handleCombinedDiffFileTreeNavigation({
-        mode: 'commit',
-        entry,
-        sections: sectionsRef.current,
-        sectionIndexByKey,
-        toggleSection,
-        scrollToIndex: (index) => virtualizer.scrollToIndex(index, { align: 'start' })
-      })
-      if (navigatedIndex !== null) {
-        setActiveTreeSectionKey(sectionsRef.current[navigatedIndex]?.key ?? null)
-      }
-    },
-    [sectionIndexByKey, setActiveTreeSectionKey, toggleSection, virtualizer]
-  )
+  const { navigation, handleTreeNavigate } = usePRReviewNavigation({
+    signature: entrySignature,
+    sections,
+    entries,
+    sectionsRef,
+    sectionIndexByKey,
+    toggleSection,
+    virtualizer,
+    setActiveTreeSectionKey,
+    fileByPath,
+    loadContents: loadPRFileContents,
+    source: { repoPath, repoId, sourceContext, prNumber, prRepo, headSha, baseSha }
+  })
 
   const openFileOnGitHub = useCallback(
     (index: number) => {
@@ -380,6 +377,7 @@ export function PRFilesCombinedDiffViewer({
                   style={{ top: `${virtualItem.start}px` }}
                 >
                   <DiffSectionItem
+                    navigation={navigation}
                     section={section}
                     index={virtualItem.index}
                     isBranchMode={false}

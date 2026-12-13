@@ -120,7 +120,8 @@ export default function DiffViewer({
     if (!diffEditor || !modifiedEditor || !worktreeId) {
       return
     }
-    return registerDiffNavigationContexts(diffEditor, { worktreeId, filePath, relativePath })
+    const context = { worktreeId, filePath, relativePath, modelOwnerKey }
+    return registerDiffNavigationContexts(diffEditor, context)
   }, [modifiedEditor, worktreeId, filePath, relativePath, modelKey, modelOwnerKey])
 
   const renderLimit = useMemo(

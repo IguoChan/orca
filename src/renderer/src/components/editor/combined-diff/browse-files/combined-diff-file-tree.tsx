@@ -153,6 +153,41 @@ function CombinedDiffFileTreePanel({
         : EMPTY_TREE_ROOTS,
     [mode, structurallyFilteredEntries]
   )
+  const lastActiveKey = React.useRef<string | null>(null)
+  React.useLayoutEffect(() => {
+    if (lastActiveKey.current === activeSectionKey) {
+      return
+    }
+    lastActiveKey.current = activeSectionKey
+    if (!activeSectionKey || !collapsedDirectoryKeys.size) {
+      return
+    }
+    const next = new Set(collapsedDirectoryKeys)
+    function expandParents(nodes: CombinedDiffTreeNode[]): void {
+      for (const node of nodes) {
+        if (
+          node.type === 'directory' &&
+          activeSectionKey?.startsWith(`${node.area}:${node.path}/`)
+        ) {
+          next.delete(node.key)
+          expandParents(node.children)
+        }
+      }
+    }
+    expandParents(branchTreeRoots)
+    for (const group of uncommittedTreeGroups) {
+      expandParents(group.roots)
+    }
+    if (next.size !== collapsedDirectoryKeys.size) {
+      setTreeState((prev) => ({ ...prev, collapsedDirectoryKeys: next }))
+    }
+  }, [
+    activeSectionKey,
+    branchTreeRoots,
+    collapsedDirectoryKeys,
+    setTreeState,
+    uncommittedTreeGroups
+  ])
   const { uncommittedViewsByArea, branchView } = useCombinedDiffTreeViews({
     uncommittedTreeGroups,
     branchTreeRoots,

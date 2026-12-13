@@ -1,3 +1,4 @@
+import { createReviewOpener } from './monaco-review-opener'
 import type * as Monaco from 'monaco-editor'
 import { useAppStore } from '@/store/index'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
@@ -104,10 +105,14 @@ function openCrossFileDefinition(
 }
 
 export function installMonacoCodeNavigation(monaco: typeof Monaco): () => void {
+  const { openReviewTarget, peekTargets } = createReviewOpener(monaco)
   const openerDisposable = monaco.editor.registerEditorOpener({
     openCodeEditor(source, resource, selectionOrPosition) {
       const resourceKey = resource.toString()
       const target = getPendingCrossFileTarget(resourceKey)
+      if (openReviewTarget(source, resource, target, selectionOrPosition)) {
+        return true
+      }
       if (target) {
         return openCrossFileDefinition(source, target, selectionOrPosition)
       }
@@ -129,11 +134,16 @@ export function installMonacoCodeNavigation(monaco: typeof Monaco): () => void {
         if (context?.isPreview) {
           return cachedDefinitionPreview(model, position)
         }
-        const ctx = resolveModelNavContext(model)
+        const peekTarget = peekTargets.get(model)
+        if (peekTarget) {
+          return [peekTarget]
+        }
+        const controller = new AbortController()
+        const review = getNavigationModelContext(model.uri.toString())?.review
+        const ctx = review?.resolve(controller.signal) ?? resolveModelNavContext(model)
         const filePath = ctx?.filePath ?? model.uri.path
         const relativePath = ctx?.relativePath ?? model.uri.path
 
-        const controller = new AbortController()
         const cancelSub = token.onCancellationRequested(() => controller.abort())
         try {
           const lineText = model.getLineContent(position.lineNumber)
@@ -209,6 +219,7 @@ export function installMonacoCodeNavigation(monaco: typeof Monaco): () => void {
                   )
             if (!isSameFile && ctx) {
               rememberCrossFileTarget(targetUri.toString(), {
+                review: Boolean(review),
                 filePath: target.filePath,
                 relativePath: target.relativePath,
                 worktreeId: ctx.worktreeId,

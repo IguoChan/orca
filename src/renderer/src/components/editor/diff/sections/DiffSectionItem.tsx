@@ -32,6 +32,7 @@ import { appStoreActions } from '@/store/actions'
 
 export const DiffSectionItem = memo(function DiffSectionItem({
   section,
+  navigation,
   index,
   isBranchMode,
   sideBySide,
@@ -84,8 +85,8 @@ export const DiffSectionItem = memo(function DiffSectionItem({
   const isEditable = isEditableDiffSection(section)
   const modelPathBase = useMemo(
     () =>
-      `diff-section:${encodeURIComponent(worktreeId ?? 'review')}:${encodeURIComponent(section.key)}:${section.contentGeneration ?? 0}`,
-    [section.contentGeneration, section.key, worktreeId]
+      `diff-section:${encodeURIComponent(navigation?.scope ?? worktreeId ?? 'review')}:${encodeURIComponent(section.key)}:${section.contentGeneration ?? 0}`,
+    [navigation?.scope, section.contentGeneration, section.key, worktreeId]
   )
 
   const [modifiedEditor, setModifiedEditor] = useState<monacoEditor.ICodeEditor | null>(null)
@@ -177,6 +178,14 @@ export const DiffSectionItem = memo(function DiffSectionItem({
       lineNumberOptionsSubRef.current = null
     }
   }, [sideBySide])
+
+  useEffect(() => {
+    const diff = diffEditorRef.current
+    if (navigation && diff && modifiedEditor) {
+      return navigation.bind(diff, section)
+    }
+    return undefined
+  }, [modifiedEditor, navigation, section])
 
   useDiffSectionFallbackCleanup({
     disposeDiffModels,

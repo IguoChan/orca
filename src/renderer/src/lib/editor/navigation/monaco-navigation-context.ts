@@ -14,7 +14,17 @@ import type { ResolvedEditorNavContext } from './monaco-navigation-providers'
 import { MAX_PARSE_BYTES } from './tree-sitter-runtime'
 import { isWindowsAbsolutePathLike } from '../../../../../shared/file-access/cross-platform-path'
 
+export type ReviewNavigation = {
+  resolve: (signal: AbortSignal) => ResolvedEditorNavContext
+  open: (
+    source: Monaco.editor.ICodeEditor,
+    target: PendingCrossFileTarget,
+    expected?: string
+  ) => void | 'peek'
+}
+
 export type NavigationModelContext = {
+  review?: ReviewNavigation
   worktreeId: string
   filePath: string
   relativePath: string
@@ -23,6 +33,7 @@ export type NavigationModelContext = {
 }
 
 export type PendingCrossFileTarget = {
+  review?: boolean
   filePath: string
   relativePath: string
   worktreeId: string
@@ -115,7 +126,7 @@ export function getPendingCrossFileTarget(uriKey: string): PendingCrossFileTarge
   return pendingCrossFileTargets.get(uriKey)
 }
 
-function resolveWorktreeRoot(
+export function resolveWorktreeRoot(
   worktreeId: string,
   filePath: string,
   relativePath: string
@@ -134,7 +145,7 @@ function resolveWorktreeRoot(
   const normRel = relativePath.replace(/\\/g, '/').replace(/^\/+/, '')
   if (normRel && normFile.endsWith(`/${normRel}`)) {
     const root = filePath.slice(0, filePath.length - normRel.length - 1)
-    return /^[a-zA-Z]:$/.test(root) ? `${root}\\` : root
+    return /^[a-zA-Z]:$/.test(root) ? `${root}\\` : root || '/'
   }
   return null
 }
@@ -143,7 +154,7 @@ export function resolveModelNavContext(
   model: Monaco.editor.ITextModel
 ): ResolvedEditorNavContext | null {
   const context = getNavigationModelContext(model.uri.toString())
-  if (!context || !context.worktreeId) {
+  if (!context || !context.worktreeId || context.review) {
     return null
   }
   const { worktreeId, filePath, relativePath } = context

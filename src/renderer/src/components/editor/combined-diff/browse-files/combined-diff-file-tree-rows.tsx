@@ -1,4 +1,5 @@
 import React from 'react'
+import { getCombinedDiffFileTreeSectionKey } from '../resolve-changes/combined-diff-section-identity'
 import { VirtualizedList } from '@/components/ui/virtualized-list'
 import type {
   CombinedDiffFileTreeEntry,
@@ -36,8 +37,32 @@ export function CombinedDiffFileTreeRows({
   onToggleDirectory: (key: string) => void
   onNavigate: (entry: CombinedDiffFileTreeEntry) => void
 }): React.JSX.Element {
+  const activeRowKey = activeSectionKey
+    ? rows.find(
+        (node) =>
+          node.type === 'file' &&
+          getCombinedDiffFileTreeSectionKey(mode, node.entry) === activeSectionKey
+      )?.key
+    : undefined
+  React.useLayoutEffect(() => {
+    if (!activeRowKey || !scrollElement) {
+      return
+    }
+    const row = scrollElement.querySelector<HTMLElement>(
+      `[data-list-fold-key="${CSS.escape(activeRowKey)}"]`
+    )
+    if (row) {
+      const bounds = row.getBoundingClientRect()
+      const view = scrollElement.getBoundingClientRect()
+      scrollElement.scrollBy({
+        top: Math.min(0, bounds.top - view.top) + Math.max(0, bounds.bottom - view.bottom)
+      })
+    }
+  }, [activeRowKey, scrollElement])
   return (
     <VirtualizedList
+      activeRowKey={activeRowKey}
+      revealActiveRowOnKeyChangeOnly
       rows={rows}
       scrollElement={scrollElement}
       estimateRowHeightPx={COMBINED_DIFF_TREE_ROW_HEIGHT_PX}

@@ -1,3 +1,4 @@
+import { singleDiffNavigation } from '../combined-diff/navigation/single-diff-navigation'
 import type { editor } from 'monaco-editor'
 import { translate } from '@/i18n/i18n'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
@@ -126,23 +127,11 @@ function installEditorWorkspaceSymbolShortcut(
   return () => target.removeEventListener('keydown', handleKeyDown, true)
 }
 
-/** Wires editor-scoped Navigate Back/Forward (keyboard + Mouse4/Mouse5), Workspace Symbol (`Mod+Shift+S`), and cursor tracking. */
-export function installMonacoEditorHistoryBindings(editorInstance: editor.ICodeEditor): () => void {
-  const getContext = () => {
-    const uri = editorInstance.getModel()?.uri.toString()
-    return uri ? getNavigationModelContext(uri) : null
-  }
+export function installMonacoHistoryShortcuts(
+  editorInstance: editor.ICodeEditor,
+  navigate: (direction: 'back' | 'forward') => boolean
+): () => void {
   const container = editorInstance.getContainerDomNode()
-  const navigate = (direction: 'back' | 'forward') =>
-    navigateEditorHistory(direction, editorInstance, getContext())
-  const openWorkspaceSymbols = () => {
-    const store = useAppStore.getState()
-    if (isModalBackdropShown() || store.activeView !== 'terminal' || !store.activeWorktreeId) {
-      return
-    }
-    store.openModal('quick-open', { initialQuery: '#' })
-  }
-
   const cleanupShortcut = installEditorHistoryNavigationShortcut(container, navigate, () =>
     editorInstance.hasTextFocus()
   )
@@ -151,6 +140,29 @@ export function installMonacoEditorHistoryBindings(editorInstance: editor.ICodeE
     () => editorInstance.hasTextFocus(),
     navigate
   )
+  return () => {
+    cleanupShortcut()
+    cleanupMouse()
+  }
+}
+
+export function installMonacoEditorHistoryBindings(editorInstance: editor.ICodeEditor): () => void {
+  const getContext = () => {
+    const uri = editorInstance.getModel()?.uri.toString()
+    return uri ? getNavigationModelContext(uri) : null
+  }
+  const container = editorInstance.getContainerDomNode()
+  const cleanupHistory = installMonacoHistoryShortcuts(editorInstance, (direction) =>
+    navigateEditorHistory(direction, editorInstance, getContext())
+  )
+  const openWorkspaceSymbols = () => {
+    const store = useAppStore.getState()
+    if (isModalBackdropShown() || store.activeView !== 'terminal' || !store.activeWorktreeId) {
+      return
+    }
+    store.openModal('quick-open', { initialQuery: '#' })
+  }
+
   const cleanupWorkspaceSymbolShortcut = installEditorWorkspaceSymbolShortcut(
     container,
     () => editorInstance.hasTextFocus(),
@@ -169,8 +181,7 @@ export function installMonacoEditorHistoryBindings(editorInstance: editor.ICodeE
       : null
   const cleanupTracking = installEditorNavigationHistoryTracking(editorInstance, getContext)
   return () => {
-    cleanupShortcut()
-    cleanupMouse()
+    cleanupHistory()
     cleanupWorkspaceSymbolShortcut()
     workspaceSymbolAction?.dispose()
     cleanupTracking()
@@ -197,18 +208,25 @@ export function installMonacoDiffHistoryBindings(
 /** Keeps navigation model context registered across model swaps on both panes of a diff editor. */
 export function registerDiffNavigationContexts(
   diffEditor: editor.IStandaloneDiffEditor,
-  base: { worktreeId: string; filePath: string; relativePath: string }
+  base: { worktreeId: string; filePath: string; relativePath: string; modelOwnerKey?: string }
 ): () => void {
   const bindPane = (pane: editor.ICodeEditor, diffSide: 'original' | 'modified'): (() => void) => {
     const registerCurrent = (): (() => void) => {
       const model = pane.getModel()
-      return model
-        ? registerNavigationModelContext(model.uri.toString(), {
-            ...base,
-            mode: 'diff',
-            diffSide
-          })
-        : () => {}
+      if (!model) {
+        return () => {}
+      }
+      const file = useAppStore
+        .getState()
+        .openFiles.find(
+          (item) => item.id === base.modelOwnerKey && item.worktreeId === base.worktreeId
+        )
+      return registerNavigationModelContext(model.uri.toString(), {
+        ...base,
+        review: singleDiffNavigation(file, diffSide),
+        mode: 'diff',
+        diffSide
+      })
     }
     let unregister = registerCurrent()
     const sub = pane.onDidChangeModel(() => {
