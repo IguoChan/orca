@@ -40,6 +40,10 @@ fi
 
 CONTENTS="$APP_PATH/Contents"
 ELECTRON="$CONTENTS/MacOS/Orca"
+if [ -x "$CONTENTS/MacOS/Orca Plus" ]; then
+  ELECTRON="$CONTENTS/MacOS/Orca Plus"
+  export ORCA_USER_DATA_PATH="$HOME/Library/Application Support/orca-plus"
+fi
 CLI="$CONTENTS/Resources/app.asar.unpacked/out/cli/index.js"
 
 export ORCA_NODE_OPTIONS="${NODE_OPTIONS-}"

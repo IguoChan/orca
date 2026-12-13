@@ -1,3 +1,4 @@
+import { isPlusBuild } from '../../startup/plus-build'
 import { app, powerMonitor } from 'electron'
 import { fetchNudge, shouldApplyNudge } from './nudge-campaign'
 import {
@@ -11,7 +12,7 @@ import { UpdaterBuildSelection } from '../releases/updater-build-selection'
 
 export abstract class UpdaterNudge extends UpdaterBuildSelection {
   protected async checkForUpdateNudge(): Promise<void> {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || isPlusBuild()) {
       return
     }
     if (this.nudgeCheckInFlight) {

@@ -1,3 +1,4 @@
+import { isPlusBuild } from './startup/plus-build'
 import { app, clipboard, dialog, ipcMain, type BrowserWindow } from 'electron'
 import { isRoutedOrcaDeepLink } from './startup/open-routing/orca-deep-link-url'
 import { createMacAppActivationHandler } from './window/activation/macos-app-activation'
@@ -209,7 +210,8 @@ if (preflightReady) {
       readWslInstallation()
     )
   }
-  app.on('open-url', (event, url) => {
+  app.on('open-url', (event, incoming) => {
+    const url = isPlusBuild() ? incoming.replace(/^orca-plus:\/\//i, 'orca://') : incoming
     if (!state.deepLinks.accepts(url) && !isRoutedOrcaDeepLink(url)) {
       return
     }

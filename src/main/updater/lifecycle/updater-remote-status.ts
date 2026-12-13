@@ -1,3 +1,4 @@
+import { isPlusBuild } from '../../startup/plus-build'
 import { app } from 'electron'
 import { translateMain } from '../../i18n/main-i18n'
 import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
@@ -36,7 +37,7 @@ export abstract class UpdaterRemoteStatus extends UpdaterNudge {
   }
 
   protected getRemoteServerUpdateSupport(): RemoteServerUpdateSupport {
-    if (!app.isPackaged) {
+    if (!app.isPackaged || isPlusBuild()) {
       return {
         installMode: this.updateInstallMode,
         automatic: false,
