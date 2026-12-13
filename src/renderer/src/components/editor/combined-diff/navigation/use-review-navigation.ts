@@ -1,5 +1,5 @@
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
 import type { editor } from 'monaco-editor'
 import { installMonacoHistoryShortcuts } from '../../commands/editor-navigation-shortcuts'
 import {
@@ -49,7 +49,12 @@ function cursorOffset(pane: editor.ICodeEditor, lineNumber: number, column: numb
   return { viewport, offset }
 }
 
-function createReviewNavigation(revision: string, current: () => ReviewView) {
+function createReviewNavigation(revision: string) {
+  let view: ReviewView
+  function updateView(next: ReviewView): void {
+    view = next
+  }
+
   const scope = createNonSecureContextUuid()
   const history = new EditorNavigationHistory()
   const editors = new Map<string, editor.IStandaloneDiffEditor>()
@@ -71,7 +76,7 @@ function createReviewNavigation(revision: string, current: () => ReviewView) {
 
   function apply(): void {
     const jump = pending
-    if (!jump || current().visible === false) {
+    if (!jump || view.visible === false) {
       return
     }
     const { destination, origin, matchLength } = jump
@@ -106,7 +111,7 @@ function createReviewNavigation(revision: string, current: () => ReviewView) {
     pane.focus()
     // The cursor opens unchanged regions. The outer virtualizer measures their new height next frame.
     function align(): void {
-      if (editors.get(key) !== diff || current().visible === false) {
+      if (editors.get(key) !== diff || view.visible === false) {
         return
       }
       const cursor = cursorOffset(pane, line, column)
@@ -145,7 +150,7 @@ function createReviewNavigation(revision: string, current: () => ReviewView) {
       })
     }
     pending = jump
-    current().navigate(index)
+    view.navigate(index)
     frame = requestAnimationFrame(apply)
   }
 
@@ -181,17 +186,14 @@ function createReviewNavigation(revision: string, current: () => ReviewView) {
       if (
         !origin ||
         source !== pane ||
-        current().visible === false ||
+        view.visible === false ||
         (target.worktreeId !== scope && target.worktreeId !== `${scope}:${request}`)
       ) {
         return
       }
-      const file = reviewFilesForSide(current().sections, section, side).get(target.relativePath)
+      const file = reviewFilesForSide(view.sections, section, side).get(target.relativePath)
       // The index can be the right pane of staged changes or the left pane of unstaged changes.
-      if (
-        !file ||
-        (side !== file.side && file.side === 'original' && current().sideBySide === false)
-      ) {
+      if (!file || (side !== file.side && file.side === 'original' && view.sideBySide === false)) {
         return 'peek'
       }
       reveal(
@@ -227,7 +229,7 @@ function createReviewNavigation(revision: string, current: () => ReviewView) {
           review: {
             resolve(signal) {
               cancel()
-              const { sections, load, dependency, listSiblings } = current()
+              const { sections, load, dependency, listSiblings } = view
               return createReviewDefinitionContext({
                 worktreeId: `${scope}:${request}`,
                 relativePath,
@@ -252,7 +254,7 @@ function createReviewNavigation(revision: string, current: () => ReviewView) {
       if (!destination) {
         return false
       }
-      const index = current().sections.findIndex((item) => item.key === destination.filePath)
+      const index = view.sections.findIndex((item) => item.key === destination.filePath)
       if (index === -1) {
         return false
       }
@@ -281,7 +283,7 @@ function createReviewNavigation(revision: string, current: () => ReviewView) {
       }
     }
   }
-  return { scope, revision, bind, cancel }
+  return { scope, revision, bind, cancel, updateView }
 }
 
 export type ReviewNavigationController = ReturnType<typeof createReviewNavigation>
@@ -290,14 +292,8 @@ export function useReviewNavigation(
   revision: string,
   view: ReviewView
 ): ReviewNavigationController {
-  const latest = useRef(view)
-  useLayoutEffect(() => {
-    latest.current = view
-  })
-  const navigation = useMemo(
-    () => createReviewNavigation(revision, () => latest.current),
-    [revision]
-  )
+  const navigation = useMemo(() => createReviewNavigation(revision), [revision])
+  useLayoutEffect(() => navigation.updateView(view), [navigation, view])
   useLayoutEffect(() => navigation.cancel, [navigation, view.visible])
   return navigation
 }
